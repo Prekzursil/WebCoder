@@ -18,7 +18,16 @@ stay public as always.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from problems.models import Problem, TestCase
+
+if TYPE_CHECKING:
+    # Type-only: the runtime paths duck-type via getattr/isinstance so
+    # neither import needs to exist at module import time.
+    from django.contrib.auth.models import AnonymousUser
+
+    from users.models import User
 
 
 def update_unlock_state(user_id: int, problem_id: int, passed_count: int) -> bool:
@@ -46,13 +55,20 @@ def update_unlock_state(user_id: int, problem_id: int, passed_count: int) -> boo
     return False
 
 
-def unlock_state_for(user, problem: Problem) -> dict:
+def unlock_state_for(
+    user: User | AnonymousUser | None, problem: Problem
+) -> dict[str, int | bool]:
     """The per-viewer unlock summary for the problem detail payload."""
+    from users.models import User as _User
+
     from .models import ProblemUnlockState
 
     total = problem.test_cases.count()
     passed = 0
-    if user is not None and getattr(user, "is_authenticated", False):
+    # isinstance() narrows to real accounts: AnonymousUser and None never
+    # hold unlock rows, so the query is skipped for them exactly as the
+    # old is_authenticated getattr check did.
+    if isinstance(user, _User) and user.is_authenticated:
         row = ProblemUnlockState.objects.filter(user=user, problem=problem).first()
         if row is not None:
             passed = row.passed_count
@@ -64,7 +80,9 @@ def unlock_state_for(user, problem: Problem) -> dict:
     }
 
 
-def test_status_for(user, problem: Problem) -> list[dict]:
+def test_status_for(
+    user: User | AnonymousUser | None, problem: Problem
+) -> list[dict[str, object]]:
     """Per-test locked/unlocked/solved rows for the problem page.
 
     Position semantics (1-based, execution order):
@@ -88,7 +106,7 @@ def test_status_for(user, problem: Problem) -> list[dict]:
         )
     state = unlock_state_for(user, problem)
     passed = state["passed_count"]
-    rows: list[dict] = []
+    rows: list[dict[str, object]] = []
     tests = problem.test_cases.order_by("order", "id")
     for position, test in enumerate(tests, start=1):
         if privileged:
@@ -117,21 +135,25 @@ def test_status_for(user, problem: Problem) -> list[dict]:
     return rows
 
 
-def may_view_test(user, test: TestCase) -> bool:
+def may_view_test(user: User | AnonymousUser | None, test: TestCase) -> bool:
     """Gate for the raw download endpoint: samples, the single unlocked
     boundary test (position == passed_count, 0-based) and everything for
     privileged viewers. Solved-prefix and locked tests stay judge-only —
     data visibility stops at the earned index."""
-    from users.models import User
+    from users.models import User as _User
 
     if test.is_sample:
         return True
-    if user is None or not getattr(user, "is_authenticated", False):
+    # isinstance() narrows to real accounts (AnonymousUser/None never
+    # carry unlock rows) — same reachability as the is_authenticated
+    # getattr check it replaces.
+    if not isinstance(user, _User) or not user.is_authenticated:
         return False
     if (
         user.is_superuser
         or user.is_staff
-        or getattr(user, "role", "") in (User.Roles.ADMIN, User.Roles.PROBLEM_VERIFIER)
+        or getattr(user, "role", "")
+        in (_User.Roles.ADMIN, _User.Roles.PROBLEM_VERIFIER)
         or test.problem.author_id == user.id
         or test.problem.verifier_id == user.id
     ):
