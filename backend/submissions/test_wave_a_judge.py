@@ -599,12 +599,15 @@ class AggregateScoreFractionTest(TestCase):
     def test_binary_requires_full_credit_each_test(self):
         self.problem.scoring_mode = Problem.ScoringMode.BINARY
         self.problem.save()
+        # str(member): TextChoices members ARE their str value at runtime;
+        # the wrapper keeps the typed call honest under checkers that infer
+        # the `NAME = "NAME", _("label")` choices idiom as a tuple.
         score, full = aggregate_score(
-            Problem.ScoringMode.BINARY, [(self.t1, True, 0.5), (self.t2, True)]
+            str(Problem.ScoringMode.BINARY), [(self.t1, True, 0.5), (self.t2, True)]
         )
         self.assertEqual((score, full), (0, 20))
         score, _ = aggregate_score(
-            Problem.ScoringMode.BINARY, [(self.t1, True, 1.0), (self.t2, True)]
+            str(Problem.ScoringMode.BINARY), [(self.t1, True, 1.0), (self.t2, True)]
         )
         self.assertEqual(score, 20)
 
@@ -616,12 +619,12 @@ class AggregateScoreFractionTest(TestCase):
         self.t2.subtask = "g1"
         self.t2.save()
         score, full = aggregate_score(
-            Problem.ScoringMode.SUBTASKS,
+            str(Problem.ScoringMode.SUBTASKS),
             [(self.t1, True, 0.5), (self.t2, True)],
         )
         self.assertEqual((score, full), (0, 10))
         score, _ = aggregate_score(
-            Problem.ScoringMode.SUBTASKS,
+            str(Problem.ScoringMode.SUBTASKS),
             [(self.t1, True, 1.0), (self.t2, True)],
         )
         self.assertEqual(score, 10)

@@ -46,7 +46,7 @@ def point_bounds(difficulty: str) -> tuple[int, int] | None:
     return difficulty_point_ranges().get(difficulty)
 
 
-def validate_target_points(difficulty: str, target_points) -> None:
+def validate_target_points(difficulty: str, target_points: int | None) -> None:
     """Raise ``ValidationError`` unless ``target_points`` fits the difficulty band.
 
     Enforced from ``Problem.clean()`` (the model-validation layer — admin and

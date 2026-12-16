@@ -12,6 +12,11 @@ DJANGO_SETTINGS_MODULE=webcoder_api.settings_ci python backend/manage.py check
   DJANGO_SETTINGS_MODULE=webcoder_api.settings_ci python -m pytest -q
 )
 
+# Strict type gate (mypy + django-stubs) over the backend logic core —
+# mirrors the django.yml CI step; config + ratcheted file list live in
+# pyproject.toml [tool.mypy].
+python -m mypy
+
 # Frontend (repo root since the unification; previously frontend/webcoder_ui on the old layout)
 if [[ -f package.json ]]; then
   npm ci

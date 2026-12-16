@@ -39,3 +39,9 @@ pytest-cov==7.1.0
 idna==3.20
 pygments==2.21.0
 certifi==2026.10.18
+# Strict type gate (mypy + django-stubs) — pinned, mirrors pyproject [tool.mypy].
+django-stubs==6.1.2
+django-stubs-ext==6.1.2
+djangorestframework-stubs==3.18.2
+mypy==2.4.1
+mypy_extensions==1.2.0

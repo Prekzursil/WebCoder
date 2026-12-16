@@ -71,3 +71,33 @@ exclude = [
 extraPaths = ["backend"]
 reportMissingImports = "warning"
 reportMissingModuleSource = "none"
+
+# ---------------------------------------------------------------------------
+# mypy strict-type gate (2026-12-16, ladder rung): COMPLEMENTARY to the
+# basedpyright standard-mode gate (quality gate-2) — NOT a replacement.
+# basedpyright has no Django plugin, so it cannot see model FK `_id`
+# attributes, manager/queryset types or settings-derived plugin knowledge;
+# mypy + django-stubs can. This gate runs mypy in --strict mode over the
+# backend's points-economy logic core (the money path).
+#
+# RATCHET RULE: the `files` list below only ever GROWS. Adding a module
+# means clearing its strict errors honestly (annotations, TypedDicts,
+# narrowing) — never deleting a file from the list, never weakening flags.
+# Deep exploration of new additions runs locally via `python -m mypy`;
+# CI runs the identical command (django.yml) inside the existing budget
+# (4-file closure checks in seconds with follow_imports = "silent").
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "backend"
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+strict = true
+follow_imports = "silent"
+files = [
+    "backend/problems/economics.py",
+    "backend/problems/score_service.py",
+    "backend/problems/scoring.py",
+    "backend/problems/unlocks.py",
+]
+
+[tool.django-stubs]
+django_settings_module = "webcoder_api.settings_ci"

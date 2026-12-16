@@ -12,16 +12,25 @@ Aggregation rules:
 keeps ``Problem.full_score`` cached.
 """
 
+from __future__ import annotations
+
 from collections import OrderedDict
+from typing import Any, Iterable
 
 from .models import Problem, TestCase
 
+#: A judge outcome row: ``(TestCase, passed)`` or the checker-protocol-v2
+#: triple ``(TestCase, passed, fraction)`` (see ``_normalized``).
+TestOutcome = tuple[TestCase, bool] | tuple[TestCase, bool, float | None]
 
-def group_tests(test_cases):
+
+def group_tests(
+    test_cases: Iterable[TestCase],
+) -> tuple[list[TestCase], OrderedDict[str, list[TestCase]]]:
     """Split an ordered test list into (ungrouped, groups) where groups is
     an OrderedDict of subtask key -> list of tests (insertion order)."""
-    ungrouped = []
-    groups = OrderedDict()
+    ungrouped: list[TestCase] = []
+    groups: OrderedDict[str, list[TestCase]] = OrderedDict()
     for tc in test_cases:
         if tc.subtask:
             groups.setdefault(tc.subtask, []).append(tc)
@@ -30,7 +39,7 @@ def group_tests(test_cases):
     return ungrouped, groups
 
 
-def full_score_for(test_cases):
+def full_score_for(test_cases: Iterable[TestCase]) -> int:
     """Total denominator for a problem's test list."""
     ungrouped, groups = group_tests(test_cases)
     total = sum(tc.points for tc in ungrouped)
@@ -39,7 +48,9 @@ def full_score_for(test_cases):
     return total
 
 
-def recompute_full_score(sender, instance, **kwargs):
+def recompute_full_score(
+    sender: type[TestCase], instance: TestCase, **kwargs: Any
+) -> None:
     """Signal receiver: refresh the owning problem's cached full_score."""
     Problem.objects.filter(pk=instance.problem_id).update(
         full_score=full_score_for(
@@ -50,17 +61,21 @@ def recompute_full_score(sender, instance, **kwargs):
     )
 
 
-def _normalized(test_results):
+def _normalized(
+    test_results: Iterable[TestOutcome],
+) -> list[tuple[TestCase, bool, float | None]]:
     """(tc, passed, fraction) triples from 2- or 3-tuples.
 
     ``fraction`` (checker protocol v2 / J7) is None for plain outcomes
     and a 0..1 float for exit-7 partial awards; it only ever credits
     points, never flips ``passed``.
     """
-    out = []
+    out: list[tuple[TestCase, bool, float | None]] = []
     for entry in test_results:
         tc, ok = entry[0], entry[1]
-        fraction = entry[2] if len(entry) > 2 else None
+        fraction: float | None = None
+        if len(entry) == 3:
+            fraction = entry[2]
         if not ok:
             fraction = None  # a failed test never carries partial credit
         elif fraction is not None:
@@ -69,26 +84,29 @@ def _normalized(test_results):
     return out
 
 
-def _full_pass(ok, fraction):
+def _full_pass(ok: bool, fraction: float | None) -> bool:
     """A test fully passes only when accepted at full credit (J7: a
     partial award must not satisfy BINARY/SUBTASKS all-pass rules)."""
     return ok and (fraction is None or fraction >= 1.0)
 
 
-def _credit(tc, ok, fraction):
+def _credit(tc: TestCase, ok: bool, fraction: float | None) -> int | float:
     """Points credited by one test under PARTIAL_PER_TEST semantics."""
     if fraction is not None:
         return tc.points * fraction
     return tc.points if ok else 0
 
 
-def aggregate_score(scoring_mode, test_results):
+def aggregate_score(
+    scoring_mode: str, test_results: Iterable[TestOutcome]
+) -> tuple[int | float, int]:
     """Aggregate per-test outcomes into (score, full_score).
 
     ``test_results`` is an iterable of ``(TestCase, passed)`` pairs or
     ``(TestCase, passed, fraction)`` triples (checker protocol v2 / J7:
     ``fraction`` scales the test's points under PARTIAL_PER_TEST) in
-    execution order.
+    execution order. ``Submission.score`` is a FloatField, so a float
+    award (fractional credit) is part of the honest return domain.
     """
     ordered = _normalized(test_results)
     full = full_score_for([tc for tc, _, _ in ordered])
@@ -100,7 +118,7 @@ def aggregate_score(scoring_mode, test_results):
         outcome = {id(tc): (ok, f) for tc, ok, f in ordered}
         # Ungrouped tests score individually (partial credit allowed);
         # a subtask group is all-or-nothing at FULL credit per member.
-        score = sum(_credit(tc, *outcome[id(tc)]) for tc in ungrouped)
+        score: int | float = sum(_credit(tc, *outcome[id(tc)]) for tc in ungrouped)
         for members in groups.values():
             if all(_full_pass(*outcome[id(tc)]) for tc in members):
                 score += members[0].points
