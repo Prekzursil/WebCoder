@@ -70,7 +70,12 @@
   },
   "overrides": {
     "katex": "^0.19.1",
-    "glob": "^14.0.2",
+    "glob": [
+      "^14.0.2",
+      {
+        "minimatch": "^11.0.10"
+      }
+    ],
     "uuid": "^11.1.1",
     "google-closure-library": "20200315.0.0",
     "scratch-blocks": {
@@ -80,10 +85,7 @@
       "minimatch": "^11.0.10"
     },
     "scratch-l10n": {
-      "minimatch": "^11.0.10",
-      "glob": {
-        "minimatch": "^11.0.10"
-      }
+      "minimatch": "^11.0.10"
     },
     "hull.js": "https://codeload.github.com/AndriiHeonia/hull/tar.gz/refs/tags/v1.0.13",
     "cross-spawn": "^7.1.1",
