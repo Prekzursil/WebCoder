@@ -77,11 +77,23 @@
       "scratch-l10n": "^6.2.3"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.10"
     },
     "scratch-l10n": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.10",
+      "glob": {
+        "minimatch": "^11.0.10"
+      }
     },
-    "hull.js": "https://codeload.github.com/AndriiHeonia/hull/tar.gz/refs/tags/v1.0.13"
+    "hull.js": "https://codeload.github.com/AndriiHeonia/hull/tar.gz/refs/tags/v1.0.13",
+    "cross-spawn": "^7.1.1",
+    "terser": "^5.51.3",
+    "dompurify": "^3.5.0",
+    "eslint": {
+      "minimatch": "^11.0.10",
+      "@eslint/config-array": {
+        "minimatch": "^11.0.10"
+      }
+    }
   }
 }
